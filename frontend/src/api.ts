@@ -21,6 +21,7 @@ export type LoanStatus = {
 let token: string | undefined
 let refreshFlight: Promise<void> | undefined
 let sessionGeneration = 0
+let usesPaisaFields = false
 const signedOutKey = 'rose.signed-out'
 const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('rose-wallet-session')
 
@@ -47,7 +48,20 @@ async function request<T>(path: string, options: RequestInit = {}, authenticated
     const problem = await response.json().catch(() => ({}))
     throw new ApiError(response.status, problem.code ?? 'REQUEST_FAILED')
   }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+  if (response.status === 204) return undefined as T
+  return JSON.parse(await response.text(), (key, value) => {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+    if (path === '/me' && key === '') {
+      usesPaisaFields = !Object.hasOwn(value, 'balanceMinorUnits') && Object.hasOwn(value, 'balancePaisa')
+    }
+    for (const field of Object.keys(value)) {
+      if (!field.endsWith('Paisa')) continue
+      const minorUnitsField = field.replace(/Paisa$/, 'MinorUnits')
+      if (!Object.hasOwn(value, minorUnitsField)) value[minorUnitsField] = value[field]
+      delete value[field]
+    }
+    return value
+  }) as T
 }
 
 async function refresh(): Promise<void> {
@@ -89,7 +103,12 @@ async function authorized<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
-const body = (value: object): RequestInit => ({ method: 'POST', body: JSON.stringify(value) })
+const body = (value: object): RequestInit => ({
+  method: 'POST',
+  body: JSON.stringify(usesPaisaFields
+    ? Object.fromEntries(Object.entries(value).map(([key, field]) => [key.replace(/MinorUnits$/, 'Paisa'), field]))
+    : value),
+})
 
 export const api = {
   register: (name: string, pin: string) => request<Challenge>('/auth/register', body({ name, pin })),

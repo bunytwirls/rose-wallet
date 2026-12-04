@@ -16,7 +16,7 @@ const messages: Record<string, string> = {
   FAUCET_LIMIT: 'The demo funding limit has been reached.', FAUCET_UNAVAILABLE: 'Demo funding is unavailable.',
   IDEMPOTENCY_RESULT_EXPIRED: 'Check your activity to see whether this transfer went through.',
   INVALID_TRANSFER: 'Enter a recipient other than your own number and a positive amount.',
-  INVALID_LOAN_TERMS: 'Enter an amount from CR 1,000 to CR 10,000.',
+  INVALID_LOAN_TERMS: 'Enter an amount from Tk 1,000 to Tk 10,000.',
   LOAN_NOT_ELIGIBLE: 'Your wallet can’t borrow right now.',
   LOAN_PORTFOLIO_LIMIT: 'Demo loan funds have run out.',
   PAYMENT_EXCEEDS_DUE: 'Enter an amount no greater than the balance due.',
@@ -25,7 +25,7 @@ const messages: Record<string, string> = {
 const errorText = (error: unknown) => error instanceof ApiError
   ? messages[error.code] ?? 'Couldn’t complete that request. Try again.'
   : 'The connection was interrupted. Try again.'
-const formatCredits = (minorUnits: number) => 'CR ' + (minorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const formatTaka = (minorUnits: number) => Number.isSafeInteger(minorUnits) ? 'Tk ' + (minorUnits / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Amount unavailable'
 const dateText = (value: string) => new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Etc/GMT-6',
 }).format(new Date(value))
@@ -111,7 +111,7 @@ function Homepage({ profile, checking, sessionError, retry, signOut }: {
       <RoseBloom placement="garden-left" bud />
       <RoseBloom placement="garden-right" />
     </div>
-    <header className="public-header">
+    <header className="site-header public-header">
       <Brand />
       <div className="public-account">
         {profile ? <>
@@ -126,7 +126,7 @@ function Homepage({ profile, checking, sessionError, retry, signOut }: {
       <section className="public-hero">
         <div className="public-hero-copy">
           <h1>Try a digital <span>wallet</span></h1>
-          <p>Send demo credits, follow every transaction, and see how loan repayments work in one wallet.</p>
+          <p>Send demo funds, follow every transaction, and see how loan repayments work in one wallet.</p>
           {profile ? <a className="primary" href={pagePath('Home')}>Open dashboard</a>
             : !checking && !sessionError && <a className="primary" href="#/register">Create an account</a>}
           {sessionError && <p role="alert">{sessionError}</p>}
@@ -136,7 +136,7 @@ function Homepage({ profile, checking, sessionError, retry, signOut }: {
             <span className="brand-mark">R</span>
             <span className="public-card-title">Rose Wallet</span>
           </div>
-          <span className="public-card-currency">CR</span>
+          <span className="public-card-currency">Tk</span>
           <RoseBloom placement="card-rose" />
           <span className="public-card-clasp" />
         </div>
@@ -144,7 +144,7 @@ function Homepage({ profile, checking, sessionError, retry, signOut }: {
       <section className="public-offerings" aria-labelledby="offerings-heading">
         <h2 id="offerings-heading">What you can do with Rose Wallet</h2>
         <div className="public-features">
-          <article><span className="entry-mark"><Icon name="Send" /></span><h3>Send money</h3><p>Add demo funds and send credits to another Rose Wallet.</p></article>
+          <article><span className="entry-mark"><Icon name="Send" /></span><h3>Send money</h3><p>Add demo funds and send money to another Rose Wallet.</p></article>
           <article><span className="entry-mark"><Icon name="Activity" /></span><h3>Track activity</h3><p>Filter your transactions and open receipts with shareable references.</p></article>
           <article><span className="entry-mark"><Icon name="Loans" /></span><h3>Explore loans</h3><p>Check eligibility, compare costs, and review a repayment schedule.</p></article>
           <article><span className="entry-mark"><Icon name="Notifications" /></span><h3>Catch up on alerts</h3><p>See incoming transfers and loan updates as they appear.</p></article>
@@ -260,7 +260,7 @@ function SignIn({ initialMode, onSignedIn }: { initialMode: 'login' | 'register'
   return <main className="auth-layout">
     <div className="auth-intro"><Brand />
       <h1>Your demo wallet</h1>
-      <p>Practice with demo credits.</p>
+      <p>Practice with demo funds.</p>
       <RoseBloom placement="auth-rose" />
     </div>
     <section className="panel auth-panel" aria-labelledby="signin-title">
@@ -433,13 +433,13 @@ function Send({ profile, onChanged }: { profile: Profile; onChanged: () => Promi
   }
 
   return <section className="panel form-panel"><h2 ref={heading} tabIndex={-1}>{receipt ? 'Transfer complete' : review ? 'Review transfer' : 'Send money'}</h2>
-    {receipt ? <><div className="receipt"><strong>{formatCredits(receipt.amountMinorUnits)}</strong><small>{dateText(receipt.createdAt)}</small>
+    {receipt ? <><div className="receipt"><strong>{formatTaka(receipt.amountMinorUnits)}</strong><small>{dateText(receipt.createdAt)}</small>
       <dl><div><dt>To</dt><dd>{phone}</dd></div><div><dt>Reference</dt><dd>{receipt.transactionId}</dd></div></dl>
       <CopyReference reference={receipt.transactionId} /></div>
       <button className="secondary" onClick={() => { setReceipt(undefined); setReview(false); setPhone(''); setValue(''); setError('') }}>Send another transfer</button></>
       : review ? <><dl><div><dt>To</dt><dd>{phone}</dd></div>
         {recipientLabel && <div><dt>Recipient label</dt><dd>{recipientLabel}</dd></div>}
-        <div><dt>Amount</dt><dd>{formatCredits(amount)}</dd></div></dl>
+        <div><dt>Amount</dt><dd>{formatTaka(amount)}</dd></div></dl>
         {amount >= 1_000_000 && <PinField id="send-pin" label="Confirm with your PIN" value={pin} onChange={setPin} />}
         {pending && !busy && <p className="notice">Check the status or retry the transfer. Retrying may send the money.</p>}
         <div className="button-row"><button className="primary" disabled={busy || amount >= 1_000_000 && !/^\d{5,6}$/.test(pin)}
@@ -450,11 +450,11 @@ function Send({ profile, onChanged }: { profile: Profile; onChanged: () => Promi
           <TextField id="send-phone" label="Recipient wallet ID or mobile number" value={phone} error={fields.errors.phone}
             onValue={input => { setPhone(input); fields.change('phone', input) }}
             autoComplete="off" />
-          <TextField id="send-amount" label="Amount in credits" value={value} error={fields.errors.amount}
+          <TextField id="send-amount" label="Amount in Tk" value={value} error={fields.errors.amount}
             onValue={input => { setValue(input); fields.change('amount', input) }}
             inputMode="decimal" describedBy="send-limits" />
-          <dl id="send-limits" className="form-context"><div><dt>Available balance</dt><dd>{formatCredits(profile.balanceMinorUnits)}</dd></div>
-            <div><dt>Daily limit left</dt><dd>{formatCredits(profile.dailyRemainingMinorUnits)}</dd></div></dl>
+          <dl id="send-limits" className="form-context"><div><dt>Available balance</dt><dd>{formatTaka(profile.balanceMinorUnits)}</dd></div>
+            <div><dt>Daily limit left</dt><dd>{formatTaka(profile.dailyRemainingMinorUnits)}</dd></div></dl>
           <button className="primary" disabled={busy}>{busy ? 'Checking recipient…' : 'Review transfer'}</button></form>}
     {error && <p className="error" role="alert">{error}</p>}
   </section>
@@ -481,7 +481,7 @@ function Activity({ entries, select, grouped = false }: { entries: Entry[]; sele
     <button onClick={() => select(entry.transactionId)}>
       <span className="entry-mark" aria-hidden="true">{entry.direction === 'IN' ? '+' : '−'}</span>
       <span className="entry-name"><strong>{entryName(entry)}</strong><small>{grouped ? clockText(entry.createdAt) : dateText(entry.createdAt)}</small></span>
-      <span className={entry.direction === 'IN' ? 'money incoming' : 'money'}>{entry.direction === 'IN' ? '+' : '−'}{formatCredits(entry.amountMinorUnits)}</span>
+      <span className={entry.direction === 'IN' ? 'money incoming' : 'money'}>{entry.direction === 'IN' ? '+' : '−'}{formatTaka(entry.amountMinorUnits)}</span>
     </button>
   </li>)}</ul></div>)}</>
 }
@@ -498,8 +498,8 @@ function RepaymentSchedule({ rows, remaining = false }: {
     {remaining && <p>Amounts below show what’s left to pay for each instalment.</p>}
     <dl className="repayment-schedule">{rows.map(row => <div key={row.sequence}>
       <dt><span>{dayText(row.dueDate)}</span>{row.overdue && <small>Overdue</small>}</dt>
-      <dd>{formatCredits(row.principalMinorUnits + row.interestMinorUnits)}
-        <small>{formatCredits(row.principalMinorUnits)} principal + {formatCredits(row.interestMinorUnits)} interest</small>
+      <dd>{formatTaka(row.principalMinorUnits + row.interestMinorUnits)}
+        <small>{formatTaka(row.principalMinorUnits)} principal + {formatTaka(row.interestMinorUnits)} interest</small>
       </dd>
     </div>)}</dl>
   </>
@@ -528,9 +528,9 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
   const nextDue = active?.instalments.find(row => row.principalMinorUnits + row.interestMinorUnits > 0)
   const fields = useFieldErrors({
     amount: (input: string) => check.amount(input, 'Enter a loan amount.')
-      || (amountFrom(input) < 100_000 || amountFrom(input) > 1_000_000 ? 'Enter an amount from CR 1,000 to CR 10,000.' : ''),
+      || (amountFrom(input) < 100_000 || amountFrom(input) > 1_000_000 ? 'Enter an amount from Tk 1,000 to Tk 10,000.' : ''),
     payment: (input: string) => check.amount(input, 'Enter a payment amount.')
-      || (active && amountFrom(input) > active.dueMinorUnits ? 'Enter an amount up to ' + formatCredits(active.dueMinorUnits) + '.' : ''),
+      || (active && amountFrom(input) > active.dueMinorUnits ? 'Enter an amount up to ' + formatTaka(active.dueMinorUnits) + '.' : ''),
     pin: check.pin,
   }, { amount: 'loan-amount', payment: 'loan-payment', pin: 'loan-pin' })
   const eligibilityMessages: Record<string, string> = {
@@ -652,7 +652,7 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
         const [kind, , amount] = store.slice(pendingPrefix.length).split(':')
         const reference = localStorage.getItem(store)
         return reference && <li key={store}>
-          {kind === 'borrow' ? 'Loan' : kind === 'payoff' ? 'Payoff' : 'Payment'} {formatCredits(Number(amount))}
+          {kind === 'borrow' ? 'Loan' : kind === 'payoff' ? 'Payoff' : 'Payment'} {formatTaka(Number(amount))}
           {' '}<button type="button" className="secondary" disabled={busy || checkingOperation}
             onClick={() => void checkOperation(store, reference)}>Check status</button>
         </li>
@@ -665,15 +665,15 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
     {checking ? <p role="status">Checking loan status…</p>
     : !eligibility ? <button className="secondary" onClick={loadLoan}>Try again</button>
     : active ? <>
-      <dl><div><dt>Due now</dt><dd>{formatCredits(active.dueMinorUnits)}</dd></div>
+      <dl><div><dt>Due now</dt><dd>{formatTaka(active.dueMinorUnits)}</dd></div>
         {nextDue && <div><dt>{nextDue.overdue ? 'Overdue since' : 'Next due date'}</dt><dd>{dayText(nextDue.dueDate)}</dd></div>}
         <div><dt>Fixed annual interest rate</dt><dd>{annualPercent(active.annualRateBps)}</dd></div>
-        <div><dt>Principal left</dt><dd>{formatCredits(active.outstandingMinorUnits)}</dd></div>
-        <div><dt>Interest included in today’s payoff</dt><dd>{formatCredits(active.payoffMinorUnits - active.outstandingMinorUnits)}</dd></div>
-        <div><dt>Payoff today</dt><dd>{formatCredits(active.payoffMinorUnits)}</dd></div></dl>
+        <div><dt>Principal left</dt><dd>{formatTaka(active.outstandingMinorUnits)}</dd></div>
+        <div><dt>Interest included in today’s payoff</dt><dd>{formatTaka(active.payoffMinorUnits - active.outstandingMinorUnits)}</dd></div>
+        <div><dt>Payoff today</dt><dd>{formatTaka(active.payoffMinorUnits)}</dd></div></dl>
       <RepaymentSchedule rows={active.instalments} remaining />
       {!confirmation && <>
-        {active.dueMinorUnits > 0 && <TextField id="loan-payment" label="Payment in credits" value={payment} error={fields.errors.payment}
+        {active.dueMinorUnits > 0 && <TextField id="loan-payment" label="Payment in Tk" value={payment} error={fields.errors.payment}
           onValue={input => { setPayment(input); fields.change('payment', input) }}
           inputMode="decimal" />}
         <div className="button-row">
@@ -689,11 +689,11 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
       <p>The monthly rate is {monthlyPercent(eligibility.annualRateBps)}. It applies to the amount you still owe,
         so the interest portion usually falls as you pay down the loan. There are no fees.</p>
     </div>
-    {eligibility.eligible ? <p className="notice">You can borrow up to {formatCredits(eligibility.maximumMinorUnits)}.</p>
+    {eligibility.eligible ? <p className="notice">You can borrow up to {formatTaka(eligibility.maximumMinorUnits)}.</p>
       : <div className="notice"><strong>Borrowing unavailable</strong>
         <ul>{eligibility.reasons.map(reason => <li key={reason}>{eligibilityMessages[reason] ?? 'Try again later.'}</li>)}</ul></div>}
     {!confirmation && <form noValidate onSubmit={calculate}>
-      <TextField id="loan-amount" label="Amount in credits" value={amount} error={fields.errors.amount}
+      <TextField id="loan-amount" label="Amount in Tk" value={amount} error={fields.errors.amount}
         onValue={input => { setAmount(input); setQuote(undefined); fields.change('amount', input) }}
         inputMode="decimal" disabled={busy} />
       <label>Repayment term<select value={months} disabled={busy} onChange={event => { setMonths(event.target.value); setQuote(undefined) }}>
@@ -701,15 +701,15 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
       <button className="primary" disabled={busy}>{busy ? 'Calculating…' : 'Calculate quote'}</button>
     </form>}
     {quote && <div className="quote-result" aria-live="polite">
-      <dl><div><dt>Amount borrowed</dt><dd>{formatCredits(quote.principalMinorUnits)}</dd></div>
-        <div><dt>Total interest over {quote.months} months</dt><dd>{formatCredits(quote.interestMinorUnits)}</dd></div>
-        <div><dt>Total repayment</dt><dd>{formatCredits(quote.totalMinorUnits)}</dd></div>
-        <div><dt>Typical monthly payment</dt><dd>{formatCredits(quote.regularPaymentMinorUnits)}</dd></div></dl>
+      <dl><div><dt>Amount borrowed</dt><dd>{formatTaka(quote.principalMinorUnits)}</dd></div>
+        <div><dt>Total interest over {quote.months} months</dt><dd>{formatTaka(quote.interestMinorUnits)}</dd></div>
+        <div><dt>Total repayment</dt><dd>{formatTaka(quote.totalMinorUnits)}</dd></div>
+        <div><dt>Typical monthly payment</dt><dd>{formatTaka(quote.regularPaymentMinorUnits)}</dd></div></dl>
       <details className="loan-explainer">
         <summary>How we calculate your payments</summary>
         <p><strong>Monthly rate</strong> {annualPercent(quote.annualRateBps)} ÷ 12 ≈ {monthlyPercent(quote.annualRateBps)}</p>
-        <p><strong>First month’s interest</strong> {formatCredits(quote.principalMinorUnits)} × monthly rate ≈ {formatCredits(quote.instalments[0].interestMinorUnits)}</p>
-        <p><strong>Total repayment</strong> {formatCredits(quote.principalMinorUnits)} borrowed + {formatCredits(quote.interestMinorUnits)} interest = {formatCredits(quote.totalMinorUnits)}</p>
+        <p><strong>First month’s interest</strong> {formatTaka(quote.principalMinorUnits)} × monthly rate ≈ {formatTaka(quote.instalments[0].interestMinorUnits)}</p>
+        <p><strong>Total repayment</strong> {formatTaka(quote.principalMinorUnits)} borrowed + {formatTaka(quote.interestMinorUnits)} interest = {formatTaka(quote.totalMinorUnits)}</p>
       </details>
       <RepaymentSchedule rows={quote.instalments} />
       {!confirmation && eligibility?.eligible && quote.principalMinorUnits <= eligibility.maximumMinorUnits
@@ -720,7 +720,7 @@ function Loans({ actor, onChanged }: { actor: string; onChanged: () => Promise<v
     </>}
     {confirmation && <form noValidate onSubmit={submit}>
       <dl className="form-context"><div><dt>{confirmation === 'borrow' ? 'You’ll receive' : 'You’ll pay'}</dt>
-        <dd>{formatCredits(confirmation === 'borrow' ? quote?.principalMinorUnits ?? 0
+        <dd>{formatTaka(confirmation === 'borrow' ? quote?.principalMinorUnits ?? 0
           : confirmation === 'payoff' ? active?.payoffMinorUnits ?? 0 : amountFrom(payment))}</dd></div></dl>
       <PinField id="loan-pin" label="Confirm with your PIN" value={pin} error={fields.errors.pin}
         onChange={value => { setPin(value); fields.change('pin', value) }} />
@@ -863,7 +863,7 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
     try {
       const receipt = await api.fund(request.amount, request.key)
       setFundRequest(undefined)
-      setFundStatus(formatCredits(receipt.amountMinorUnits) + ' added.')
+      setFundStatus(formatTaka(receipt.amountMinorUnits) + ' added.')
       await refreshProfile().catch(() => setFundError('Refresh to update your balance.'))
     } catch (failure) {
       setFundError(errorText(failure))
@@ -906,7 +906,7 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
       : !entries.length && <p className="empty">{screen === 'Activity' && filter ? 'No matching transactions.' : 'No transactions yet.'}</p>
 
   return <div className="app-shell">
-    <header className="top"><Brand /><nav aria-label="Wallet">
+    <header className="site-header top"><Brand /><nav aria-label="Wallet">
       {tabs.map(page => <a key={page} href={pagePath(page)}
         aria-current={screen === page ? 'page' : undefined}><Icon name={page} />{page}</a>)}
     </nav><div className="wallet-header-actions"><details className="inbox" ref={inbox} onKeyDown={event => {
@@ -945,10 +945,10 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
           <span className="eyebrow">Demo wallet</span>
           <div className="balance-heading"><h2>Available balance</h2><button className="text-button" aria-pressed={visible}
             onClick={() => setVisible(!visible)}>{visible ? 'Hide balance' : 'Show balance'}</button></div>
-          <p className="balance-value">{visible ? formatCredits(profile.balanceMinorUnits) : 'CR  •••••'}</p>
+          <p className="balance-value">{visible ? formatTaka(profile.balanceMinorUnits) : 'Tk  •••••'}</p>
           {screen !== 'Send' && <div className="button-row"><a className="primary" href={pagePath('Send')}>Send money</a></div>}
           <form className="fund-form" noValidate onSubmit={fund}>
-            <TextField id="fund-amount" label="Demo funds amount in credits" value={fundAmount} inputMode="decimal"
+            <TextField id="fund-amount" label="Demo funds amount in Tk" value={fundAmount} inputMode="decimal"
               disabled={Boolean(fundRequest)} error={fundFields.errors.amount}
               onValue={value => {
                 setFundAmount(value)
@@ -957,7 +957,7 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
                 setFundStatus('')
               }} />
             <button className="secondary" disabled={funding}>
-              {funding ? 'Adding funds…' : fundRequest ? 'Retry adding ' + formatCredits(fundRequest.amount) : 'Add demo funds'}
+              {funding ? 'Adding funds…' : fundRequest ? 'Retry adding ' + formatTaka(fundRequest.amount) : 'Add demo funds'}
             </button>
           </form>
           {fundStatus && <p className="notice" role="status">{fundStatus}</p>}
@@ -967,7 +967,7 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
       {transactionId ? <section className="panel form-panel">
         {detail?.transactionId === transactionId ? <><dl>
           <div><dt>Type</dt><dd>{entryName(detail)}</dd></div>
-          <div><dt>Amount</dt><dd>{detail.direction === 'IN' ? '+' : '−'}{formatCredits(detail.amountMinorUnits)}</dd></div>
+          <div><dt>Amount</dt><dd>{detail.direction === 'IN' ? '+' : '−'}{formatTaka(detail.amountMinorUnits)}</dd></div>
           <div><dt>Date</dt><dd>{dateText(detail.createdAt)}</dd></div>
           <div><dt>Reference</dt><dd>{detail.transactionId}</dd></div></dl>
           <CopyReference reference={detail.transactionId} /></>
@@ -987,7 +987,7 @@ function Dashboard({ initial, signOut }: { initial: Profile; signOut: () => void
       : screen === 'Loans' ? <Loans actor={profile.phone} onChanged={refreshProfile} />
       : <section className="panel form-panel"><dl>
           <div><dt>Name</dt><dd>{profile.name}</dd></div><div><dt>Wallet ID</dt><dd>{profile.phone}</dd></div>
-          <div><dt>Sent today</dt><dd>{formatCredits(profile.dailyUsedMinorUnits)}</dd></div><div><dt>Remaining daily limit</dt><dd>{formatCredits(profile.dailyRemainingMinorUnits)}</dd></div></dl></section>}
+          <div><dt>Sent today</dt><dd>{formatTaka(profile.dailyUsedMinorUnits)}</dd></div><div><dt>Remaining daily limit</dt><dd>{formatTaka(profile.dailyRemainingMinorUnits)}</dd></div></dl></section>}
         </div>
       </div>
     </main>
