@@ -1,0 +1,15 @@
+/.private/
+.env
+.env.*
+!.env.example
+/secrets/
+/backups/
+/backend/target/
+/frontend/node_modules/
+/frontend/dist/
+/loadtest/fixtures.local.json
+*.log
+*.dump
+*.dump.gpg
+/frontend/playwright-report/
+/frontend/test-results/

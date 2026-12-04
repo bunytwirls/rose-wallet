@@ -1,0 +1,44 @@
+name: Wallet build and integration checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: wallet-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure disposable demo
+        run: cp .env.example .env
+      - name: Build and smoke-test the stack
+        run: sh infra/smoke.sh
+      - name: Verify ledger against PostgreSQL
+        run: |
+          docker build --target build -t wallet-ledger-check ./backend
+          docker run --rm --network wallet-ci_default --env-file .env \
+            -e WALLET_DB_URL=jdbc:postgresql://db:5432/wallet wallet-ledger-check sh -ec '
+              java -Djarmode=tools -jar target/wallet.jar extract --destination target/ledger-runtime
+              java -cp "target/test-classes:target/classes:target/ledger-runtime/lib/*" \
+                com.mfs.wallet.wallet.WalletTransfersIntegration --disposable-database 20
+              export WALLET_TEST_HTTP=http://api:8080
+              exec java -cp "target/test-classes:target/classes:target/ledger-runtime/lib/*" \
+                com.mfs.wallet.identity.IdentityIntegration --disposable-database
+            '
+      - name: Verify wallet browser journeys
+        run: |
+          npm install --prefix "$RUNNER_TEMP/wallet-browser" playwright@1.62.1
+          "$RUNNER_TEMP/wallet-browser/node_modules/.bin/playwright" install --with-deps chromium
+          WALLET_TEST_HTTP=http://127.0.0.1:53118 \
+            WALLET_PLAYWRIGHT_MODULE="$RUNNER_TEMP/wallet-browser/node_modules/playwright/index.mjs" \
+            node frontend/tests/wallet-journey.mjs
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down --volumes

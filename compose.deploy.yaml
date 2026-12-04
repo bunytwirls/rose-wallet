@@ -1,0 +1,19 @@
+services:
+  api:
+    environment:
+      WALLET_IDENTITY_GENERATED_ONLY: "true"
+      WALLET_IDENTITY_SIGNING_KEY: ${WALLET_IDENTITY_SIGNING_KEY:?Set a persistent signing key}
+  web:
+    environment:
+      WALLET_SITE_ADDRESS: ${WALLET_PUBLIC_HOST:?Set the demo hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

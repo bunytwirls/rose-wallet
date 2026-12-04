@@ -1,0 +1,65 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: wallet
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      WALLET_MIGRATION_PASSWORD: ${WALLET_MIGRATION_PASSWORD:?Set WALLET_MIGRATION_PASSWORD in .env}
+      WALLET_RUNTIME_PASSWORD: ${WALLET_RUNTIME_PASSWORD:?Set WALLET_RUNTIME_PASSWORD in .env}
+    volumes:
+      - wallet-db:/var/lib/postgresql/data
+      - ./infra/bootstrap.sh:/docker-entrypoint-initdb.d/10-wallet.sh:ro
+      - ./infra/bootstrap.sql:/opt/wallet/bootstrap.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "wallet"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["--migrate-only"]
+    environment:
+      WALLET_DB_URL: jdbc:postgresql://db:5432/wallet
+      WALLET_MIGRATION_PASSWORD: ${WALLET_MIGRATION_PASSWORD:?Set WALLET_MIGRATION_PASSWORD in .env}
+  api:
+    build: ./backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      SPRING_FLYWAY_ENABLED: "false"
+      WALLET_FORWARD_HEADERS_STRATEGY: native
+      WALLET_TRUSTED_PROXY_PATTERN: '^172[.]30[.]93[.]2$'
+      SPRING_PROFILES_ACTIVE: ${WALLET_PROFILE:-demo}
+      WALLET_IDENTITY_SIGNING_KEY: ${WALLET_IDENTITY_SIGNING_KEY:-}
+      WALLET_TRANSFER_REQUESTS_PER_IP: ${WALLET_TRANSFER_REQUESTS_PER_IP:-240}
+      WALLET_TRANSFER_REQUESTS_PER_USER: ${WALLET_TRANSFER_REQUESTS_PER_USER:-60}
+      WALLET_TRANSFER_DAILY_LIMIT_MINOR_UNITS: ${WALLET_TRANSFER_DAILY_LIMIT_MINOR_UNITS:-5000000}
+      WALLET_FAUCET_ACCOUNT_CAP_MINOR_UNITS: ${WALLET_FAUCET_ACCOUNT_CAP_MINOR_UNITS:-1000000}
+      WALLET_FAUCET_GLOBAL_CAP_MINOR_UNITS: ${WALLET_FAUCET_GLOBAL_CAP_MINOR_UNITS:-1000000000}
+      WALLET_LENDING_PORTFOLIO_CAP_MINOR_UNITS: ${WALLET_LENDING_PORTFOLIO_CAP_MINOR_UNITS:-100000000}
+      WALLET_DB_URL: jdbc:postgresql://db:5432/wallet
+      WALLET_RUNTIME_PASSWORD: ${WALLET_RUNTIME_PASSWORD:?Set WALLET_RUNTIME_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:8080:8080"
+  web:
+    build: ./frontend
+    depends_on:
+      - api
+    networks:
+      default:
+        ipv4_address: 172.30.93.2
+    ports:
+      - "127.0.0.1:${WALLET_WEB_PORT:-53118}:8080"
+volumes:
+  wallet-db:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.93.0/24
+          ip_range: 172.30.93.128/25

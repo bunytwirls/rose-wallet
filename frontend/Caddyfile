@@ -1,0 +1,21 @@
+{$WALLET_SITE_ADDRESS:http://:8080} {
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+
+    handle /api/* {
+        reverse_proxy api:8080 {
+            header_up X-Wallet-Client-IP {remote_host}
+        }
+    }
+
+    handle {
+        header Content-Security-Policy "frame-ancestors 'none'"
+        root * /srv
+        @worker path /sw.js /index.html /
+        header @worker Cache-Control "no-cache"
+        try_files {path} /index.html
+        file_server
+    }
+}
